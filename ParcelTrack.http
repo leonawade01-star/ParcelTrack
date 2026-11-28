@@ -1,0 +1,43 @@
+# ParcelTrack.http: requests you send with one click.
+# In Visual Studio, open this file and click "Send request" above a request.
+#
+# @host is the address in your browser when you press F5 (the http profile).
+@host = http://localhost:5420
+
+# The starter's API is NOT locked: anyone can add, change or delete a parcel.
+
+### 1. Every parcel. Expect 200 OK and a JSON list
+GET {{host}}/api/parcels
+
+### 2. One parcel. Expect 200 OK
+GET {{host}}/api/parcels/3
+
+### 3. A parcel that doesn't exist. Expect 404 Not Found
+GET {{host}}/api/parcels/99
+
+### 4. Add a parcel. Expect 201 Created, with a Location header
+POST {{host}}/api/parcels
+Content-Type: application/json
+
+{
+  "trackingCode": "PT-200201",
+  "recipient": "Damion Clarke",
+  "weightKg": 4.2,
+  "status": "Received",
+  "branchId": 5
+}
+
+### 5. Change parcel 2's status. Expect 204 No Content
+PUT {{host}}/api/parcels/2
+Content-Type: application/json
+
+{
+  "trackingCode": "PT-100102",
+  "recipient": "Keisha Brown",
+  "weightKg": 0.5,
+  "status": "Delivered",
+  "branchId": 2
+}
+
+### 6. Delete parcel 5. Expect 204 No Content (with no lock at all)
+DELETE {{host}}/api/parcels/5
