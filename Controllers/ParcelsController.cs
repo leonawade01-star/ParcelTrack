@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Mvc.Rendering;
 using Microsoft.EntityFrameworkCore;
 using ParcelTrack.Data;
 using ParcelTrack.Models;
+using ParcelTrack.Services;
 
 namespace ParcelTrack.Controllers
 {
@@ -12,10 +13,12 @@ namespace ParcelTrack.Controllers
     public class ParcelsController : Controller
     {
         private readonly AppDbContext _db;
+        private readonly IDeliveryFeeCalculator _fees;
 
-        public ParcelsController(AppDbContext db)
+        public ParcelsController(AppDbContext db, IDeliveryFeeCalculator fees)
         {
             _db = db;
+            _fees = fees;
         }
 
         // The two dropdowns: every branch A to Z, and the four statuses
@@ -51,6 +54,7 @@ namespace ParcelTrack.Controllers
                 return NotFound();
             }
             ViewData["Title"] = parcel.TrackingCode;
+            ViewBag.Fee = _fees.Calculate(parcel.WeightKg, parcel.Branch?.Parish ?? "");
             return View(parcel);
         }
 

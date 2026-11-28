@@ -1,3 +1,4 @@
+using ParcelTrack.Validation;
 using System.ComponentModel.DataAnnotations;
 
 namespace ParcelTrack.Models
@@ -10,6 +11,7 @@ namespace ParcelTrack.Models
         [Display(Name = "Tracking code")]
         [Required(ErrorMessage = "Give the tracking code, e.g. PT-100101")]
         [StringLength(9, ErrorMessage = "The tracking code is at most 9 characters")]
+        [TrackingCode]
         public string TrackingCode { get; set; } = "";
 
         [Required(ErrorMessage = "Give the name of the person it is for")]

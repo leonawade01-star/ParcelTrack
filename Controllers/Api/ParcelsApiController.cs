@@ -1,8 +1,12 @@
+using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using ParcelTrack.Data;
+using ParcelTrack.Filters;
 using ParcelTrack.Models;
+using ParcelTrack.Services;
 
 namespace ParcelTrack.Controllers.Api
 {
@@ -10,17 +14,19 @@ namespace ParcelTrack.Controllers.Api
     // [ApiController]: bad input gets an automatic 400, and an object parameter is read from the body.
     // ControllerBase, not Controller: an API has no views.
     //
-    // NOT SECURE YET: every action is [AllowAnonymous], so anyone can add, change or delete a parcel.
+    // Secured with tokens: both GETs are open to everyone, the wrties need a token.
     // Part A of the coursework locks the writes with tokens.
     [ApiController]
     [Route("api/parcels")]
     public class ParcelsApiController : ControllerBase
     {
         private readonly AppDbContext _db;
+        private readonly IDeliveryFeeCalculator _fees;
 
-        public ParcelsApiController(AppDbContext db)
+        public ParcelsApiController(AppDbContext db, IDeliveryFeeCalculator fees)
         {
             _db = db;
+           _fees = fees;
         }
 
         // Turns one Parcel (a database row) into one ParcelDto (what the API sends)
@@ -36,6 +42,7 @@ namespace ParcelTrack.Controllers.Api
             if (parcel.Branch != null)
             {
                 dto.BranchName = parcel.Branch.Name;
+                dto.DeliveryFee = _fees.Calculate(parcel.WeightKg, parcel.Branch.Parish);
             }
             return dto;
         }
@@ -75,7 +82,8 @@ namespace ParcelTrack.Controllers.Api
 
         // POST /api/parcels with a JSON body: add a parcel.
         // 201 Created + a Location header, 400 if a rule fails, 409 if the tracking code is taken.
-        [AllowAnonymous]
+        [Authorize(AuthenticationSchemes = JwtBearerDefaults.AuthenticationScheme, Policy = "CanManageParcels")]
+        [RequireClient]
         [HttpPost]
         public IActionResult Create(ParcelInput input)
         {
@@ -105,7 +113,8 @@ namespace ParcelTrack.Controllers.Api
 
         // PUT /api/parcels/2 with a JSON body: replace parcel 2's details.
         // 204 No Content, 404 if there is no parcel 2, 400 if a rule fails, 409 if the code is another parcel's.
-        [AllowAnonymous]
+        [Authorize(AuthenticationSchemes = JwtBearerDefaults.AuthenticationScheme, Policy = "CanManageParcels")]
+        [RequireClient]
         [HttpPut("{id:int}")]
         public IActionResult Update(int id, ParcelInput input)
         {
@@ -132,7 +141,8 @@ namespace ParcelTrack.Controllers.Api
         }
 
         // DELETE /api/parcels/5: 204 No Content, or 404 if it is already gone.
-        [AllowAnonymous]
+        [Authorize(AuthenticationSchemes = JwtBearerDefaults.AuthenticationScheme, Roles = "Admin")]
+        [RequireClient]
         [HttpDelete("{id:int}")]
         public IActionResult Delete(int id)
         {
