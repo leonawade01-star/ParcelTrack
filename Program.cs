@@ -1,6 +1,11 @@
+using System.Text;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.IdentityModel.Tokens;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using ParcelTrack.Data;
+using ParcelTrack.Middleware;
+using ParcelTrack.Services;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -18,11 +23,37 @@ builder.Services.AddDefaultIdentity<IdentityUser>(options => options.SignIn.Requ
     .AddRoles<IdentityRole>()
     .AddEntityFrameworkStores<AppDbContext>();
 
+// Tokens (JWT) for programs. The cookie stays for browsers: this adds a SECOND way in.
+string? jwt_key = builder.Configuration["Jwt:Key"];
+if (string.IsNullOrEmpty(jwt_key))
+{
+    throw new Exception("Put a Jwt:Key in appsettings.json");
+}
+builder.Services.AddAuthentication()
+    .AddJwtBearer(JwtBearerDefaults.AuthenticationScheme, options =>
+    {
+        options.MapInboundClaims = false;
+
+        TokenValidationParameters rules = new TokenValidationParameters();
+        rules.ValidateIssuer = true;
+        rules.ValidIssuer = builder.Configuration["Jwt:Issuer"];
+        rules.ValidateAudience = true;
+        rules.ValidAudience = builder.Configuration["Jwt:Audience"];
+        rules.ValidateLifetime = true;
+        rules.ValidateIssuerSigningKey = true;
+        rules.IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwt_key));
+        rules.RoleClaimType = "role";
+        rules.ClockSkew = TimeSpan.Zero;
+        options.TokenValidationParameters = rules;
+    });
+
 // A policy: "CanManageParcels" = Admin or Staff.
 builder.Services.AddAuthorization(options =>
 {
     options.AddPolicy("CanManageParcels", policy => policy.RequireRole("Admin", "Staff"));
 });
+
+builder.Services.AddSingleton<IDeliveryFeeCalculator, DeliveryFeeCalculator>();
 
 var app = builder.Build();
 
@@ -42,6 +73,7 @@ if (!app.Environment.IsDevelopment())
 
 app.UseHttpsRedirection();
 app.UseStaticFiles();
+app.UseMiddleware<RequestLogMiddleware>();
 
 app.UseRouting();
 
